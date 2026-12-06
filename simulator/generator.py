@@ -11,30 +11,41 @@ Clock = Callable[[], datetime]
 
 
 class SimulationGenerator:
-    """Generate only contract-valid simulated detection observations.
-
-    A normal scenario advances stable software positions but emits no detection.
-    The approved contract has no ``normal`` signal type, so publishing one would
-    violate the API and MQTT schema rather than represent normal operation.
-    """
+    """Generate contract-valid normal, spoofing, or jamming observations."""
 
     def __init__(self, seed: int | None = None, clock: Clock | None = None) -> None:
         self._random = random.Random(seed)
         self._clock = clock or (lambda: datetime.now(timezone.utc))
         self._positions: dict[str, tuple[float, float]] = {}
 
-    def generate(self, node_id: str, scenario: str) -> dict[str, Any] | None:
-        """Advance a node simulation and return one valid detection, if any."""
+    def generate(self, node_id: str, scenario: str) -> dict[str, Any]:
+        """Advance a node simulation and return one contract-valid observation."""
         baseline_lat, baseline_lon = self._next_baseline_position(node_id)
         if scenario == "normal":
-            return None
+            return self._normal_observation(node_id, baseline_lat, baseline_lon)
         if scenario == "mixed":
-            scenario = self._random.choice(("spoofing", "jamming"))
+            scenario = self._random.choice(("normal", "spoofing", "jamming"))
+            if scenario == "normal":
+                return self._normal_observation(node_id, baseline_lat, baseline_lon)
         if scenario == "spoofing":
             return self._spoofing_observation(node_id, baseline_lat, baseline_lon)
         if scenario == "jamming":
             return self._jamming_observation(node_id, baseline_lat, baseline_lon)
         raise ValueError(f"unsupported simulation scenario: {scenario}")
+
+    def _normal_observation(self, node_id: str, baseline_lat: float, baseline_lon: float) -> dict[str, Any]:
+        return self._observation(
+            node_id=node_id,
+            signal_type="normal",
+            confidence=round(self._random.uniform(7.0, 9.8), 1),
+            coordinates=(baseline_lat, baseline_lon),
+            baseline=(baseline_lat, baseline_lon),
+            details={
+                "anomaly": "none",
+                "receiver_fix": "consistent",
+                "satellites_tracked": self._random.randint(8, 14),
+            },
+        )
 
     def _next_baseline_position(self, node_id: str) -> tuple[float, float]:
         if node_id not in self._positions:
@@ -106,7 +117,7 @@ class SimulationGenerator:
                     "is_simulated": True,
                     "scenario": signal_type,
                     "baseline_coordinates": {"lat": round(baseline[0], 6), "lon": round(baseline[1], 6)},
-                    "normal_operation": "software baseline tracked before simulated detection",
+                    "normal_operation": "software-generated GNSS event",
                 },
                 "gnss": details,
             },

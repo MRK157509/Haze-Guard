@@ -49,6 +49,11 @@ unknown and its message is rejected.
 
 ## Rejection handling
 
+Supported `signal_type` values are `normal`, `spoofing`, and `jamming`.
+Normal records represent nominal signal observations, not the absence of an
+event. Confidence remains a 1--10 score for the stated classification; it is
+not threat severity or a calibrated probability.
+
 The backend rejects invalid-topic, unknown-node, oversized, non-UTF-8,
 malformed-JSON, topic/payload-node-mismatch, and schema-invalid messages.
 Rejected messages are never passed to persistence. It logs the rejection

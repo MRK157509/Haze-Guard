@@ -26,6 +26,7 @@ class SimulatorSettings:
     max_observations: int | None
     username: str | None
     password: str | None
+    history_events: int = 0
 
 
 def parse_settings(arguments: list[str] | None = None) -> SimulatorSettings:
@@ -46,6 +47,12 @@ def parse_settings(arguments: list[str] | None = None) -> SimulatorSettings:
     parser.add_argument("--seed", type=int, default=_optional_integer_env("HAZEGUARD_SIMULATOR_SEED"))
     parser.add_argument("--duration-seconds", type=float, default=_optional_float_env("HAZEGUARD_SIMULATOR_DURATION_SECONDS"))
     parser.add_argument("--max-observations", type=int, default=_optional_integer_env("HAZEGUARD_SIMULATOR_MAX_OBSERVATIONS"))
+    parser.add_argument(
+        "--history-events",
+        type=int,
+        default=_integer_env("HAZEGUARD_SIMULATOR_HISTORY_EVENTS", 0),
+        help="Publish this many historical demo events spanning the previous six months.",
+    )
     parser.add_argument("--mqtt-username", default=os.getenv("HAZEGUARD_MQTT_USERNAME"))
     parser.add_argument("--mqtt-password", default=os.getenv("HAZEGUARD_MQTT_PASSWORD"))
     parsed = parser.parse_args(arguments)
@@ -69,6 +76,8 @@ def parse_settings(arguments: list[str] | None = None) -> SimulatorSettings:
         parser.error("duration must be greater than zero")
     if parsed.max_observations is not None and parsed.max_observations <= 0:
         parser.error("max observations must be greater than zero")
+    if not 0 <= parsed.history_events <= 500:
+        parser.error("history events must be between 0 and 500")
     if parsed.mqtt_password and not parsed.mqtt_username:
         parser.error("--mqtt-username is required when an MQTT password is configured")
     return SimulatorSettings(
@@ -82,6 +91,7 @@ def parse_settings(arguments: list[str] | None = None) -> SimulatorSettings:
         max_observations=parsed.max_observations,
         username=parsed.mqtt_username,
         password=parsed.mqtt_password,
+        history_events=parsed.history_events,
     )
 
 

@@ -29,6 +29,7 @@ class SimulatorConfigurationTests(unittest.TestCase):
         self.assertEqual(settings.seed, 42)
         self.assertIsNone(settings.duration_seconds)
         self.assertIsNone(settings.max_observations)
+        self.assertEqual(settings.history_events, 0)
 
     def test_mqtt_host_port_duration_and_count_are_parsed(self) -> None:
         settings = parse_settings(
@@ -47,6 +48,13 @@ class SimulatorConfigurationTests(unittest.TestCase):
         self.assertEqual(settings.port, 2883)
         self.assertEqual(settings.duration_seconds, 12.5)
         self.assertEqual(settings.max_observations, 10)
+
+    def test_history_event_count_is_configurable_and_bounded(self) -> None:
+        settings = parse_settings(["--history-events", "36"])
+        self.assertEqual(settings.history_events, 36)
+        for count in ("-1", "501"):
+            with self.subTest(count=count), self.assertRaises(SystemExit):
+                parse_settings(["--history-events", count])
 
     def test_invalid_mqtt_ports_are_rejected(self) -> None:
         for port in ("0", "-1", "65536"):

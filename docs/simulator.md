@@ -16,18 +16,18 @@ observation-create capability.
 ## Simulator structure
 
 - `config.py` parses command-line and environment configuration.
-- `generator.py` creates seeded, timezone-aware spoofing and jamming events.
+- `generator.py` creates seeded, timezone-aware normal, spoofing, and jamming events.
 - `validation.py` validates and serializes each message against
   `docs/schema.json` before publishing.
 - `publisher.py` sends UTF-8 JSON on the approved QoS 1, non-retained topic
   and lets Paho reconnect after a temporary broker disconnect.
 - `main.py` runs the publishing loop and shuts down cleanly on Ctrl+C.
 
-The existing contract has only `spoofing` and `jamming` signal types. The
-`normal` scenario therefore advances a stable simulated baseline but emits no
-observation, rather than publishing an unapproved `normal` event. Spoofing
-and jamming metadata include `simulation.is_simulated: true` and baseline
-context.
+The observation contract accepts `normal`, `spoofing`, and `jamming` signal
+types. `normal` records represent nominal signal observations, not the absence
+of an event. Mixed mode generates all three classes. The frontend does not show
+simulation badges; the presenter must accurately describe the software
+simulator during the demonstration.
 
 ## Prerequisites
 
@@ -58,6 +58,14 @@ In a second PowerShell window, with the virtual environment activated:
 ```powershell
 python -m simulator --node-ids sim-node-01,sim-node-02,sim-node-03 --scenario mixed --interval-seconds 3 --seed 42
 ```
+
+To pre-populate date filters with historical demo records, run the simulator
+with `--history-events 36`. It publishes those records with timestamps spread
+over the preceding six months, then continues with live events using the
+current system clock. Historical publication is opt-in and adds another batch
+each time the option is used; omit it on restarts unless another history batch
+is intended. `--max-observations` counts subsequent live records, not the
+historical batch.
 
 In a third window:
 
@@ -103,6 +111,7 @@ CLI options override defaults/environment values. The MQTT host defaults to
 --seed INTEGER            HAZEGUARD_SIMULATOR_SEED
 --duration-seconds VALUE  HAZEGUARD_SIMULATOR_DURATION_SECONDS
 --max-observations VALUE  HAZEGUARD_SIMULATOR_MAX_OBSERVATIONS
+--history-events COUNT   HAZEGUARD_SIMULATOR_HISTORY_EVENTS (default 0, max 500)
 --mqtt-username VALUE     HAZEGUARD_MQTT_USERNAME
 --mqtt-password VALUE     HAZEGUARD_MQTT_PASSWORD
 ```
@@ -113,8 +122,8 @@ For a finite reproducible jamming run:
 python -m simulator --scenario jamming --node-ids sim-node-01,sim-node-02 --seed 42 --max-observations 10
 ```
 
-The `normal` scenario should be run with `--duration-seconds`, because it
-publishes no detection observations by design.
+The `normal` scenario publishes nominal events continuously. Use a finite
+duration or `--max-observations` to end the run.
 
 ## Tests and troubleshooting
 

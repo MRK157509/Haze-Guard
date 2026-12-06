@@ -26,7 +26,7 @@ parameters are:
 | Parameter | Meaning |
 | --- | --- |
 | `node_id` | Exact node identifier. |
-| `signal_type` | `spoofing` or `jamming`. |
+| `signal_type` | `normal`, `spoofing`, or `jamming`. `normal` is a nominal signal record. |
 | `start_time` | RFC3339 inclusive lower timestamp bound with timezone. |
 | `end_time` | RFC3339 inclusive upper timestamp bound with timezone. |
 | `limit` | Page size from 1 to 100; defaults to 50. |

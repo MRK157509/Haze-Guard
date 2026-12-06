@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import logging
-import os
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from typing import Any
@@ -22,7 +21,6 @@ from mqtt_config import MqttSettings
 from mqtt_validation import MAX_OBSERVATION_PAYLOAD_BYTES
 from schemas import HealthResponse
 from services.observations import DatabaseUnavailable, ObservationNotFound, ObservationService
-from ml.inference import ObservationInferenceEngine
 
 logger = logging.getLogger(__name__)
 
@@ -58,15 +56,7 @@ def create_app(
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-        inference_engine = None
-        if observation_service is None:
-            inference_engine = ObservationInferenceEngine(
-                os.getenv("HAZEGUARD_ML_ARTIFACT_DIR")
-            )
-        service = observation_service or ObservationService(
-            create_session_factory(),
-            inference_engine=inference_engine,
-        )
+        service = observation_service or ObservationService(create_session_factory())
         app.state.observation_service = service
         mqtt_consumer: MqttObservationConsumer | None = None
         mqtt_client: Any | None = None

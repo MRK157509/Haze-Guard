@@ -7,6 +7,7 @@ import unittest
 from datetime import datetime, timezone
 
 from simulator.generator import SimulationGenerator
+from simulator.main import historical_demo_times
 from simulator.topics import observation_topic
 from simulator.validation import InvalidSimulatedObservation, serialize_observation
 
@@ -32,23 +33,46 @@ class SimulationGeneratorTests(unittest.TestCase):
         self.assertLessEqual(observation["coordinates"]["lon"], 180)
         self.assertEqual(json.loads(serialize_observation(observation)), observation)
 
-    def test_jamming_and_mixed_scenarios_emit_valid_events(self) -> None:
+    def test_normal_jamming_and_mixed_scenarios_emit_valid_events(self) -> None:
+        normal = self._generator().generate("sim-node-01", "normal")
         jamming = self._generator().generate("sim-node-02", "jamming")
         mixed = self._generator().generate("sim-node-03", "mixed")
-        assert jamming is not None and mixed is not None
+        self.assertEqual(normal["signal_type"], "normal")
         self.assertEqual(jamming["signal_type"], "jamming")
-        self.assertIn(mixed["signal_type"], {"spoofing", "jamming"})
+        self.assertIn(mixed["signal_type"], {"normal", "spoofing", "jamming"})
+        serialize_observation(normal)
         serialize_observation(jamming)
         serialize_observation(mixed)
 
-    def test_normal_scenario_emits_no_invalid_normal_signal_type(self) -> None:
-        self.assertIsNone(self._generator().generate("sim-node-01", "normal"))
+    def test_mixed_scenario_can_generate_normal_events(self) -> None:
+        generator = self._generator()
+        observed_types = {
+            generator.generate(f"sim-node-{index % 3}", "mixed")["signal_type"]
+            for index in range(120)
+        }
+        self.assertEqual(observed_types, {"normal", "spoofing", "jamming"})
 
     def test_fixed_seed_and_clock_are_reproducible(self) -> None:
         self.assertEqual(
             self._generator(123).generate("sim-node-01", "spoofing"),
             self._generator(123).generate("sim-node-01", "spoofing"),
         )
+
+    def test_default_generator_uses_current_wall_clock(self) -> None:
+        before = datetime.now(timezone.utc)
+        event = SimulationGenerator(seed=42).generate("sim-node-01", "normal")
+        after = datetime.now(timezone.utc)
+        observed_at = datetime.fromisoformat(event["timestamp"].replace("Z", "+00:00"))
+        self.assertGreaterEqual(observed_at, before)
+        self.assertLessEqual(observed_at, after)
+
+    def test_history_timestamps_span_six_months_and_precede_now(self) -> None:
+        now = datetime(2026, 12, 6, 12, 0, tzinfo=timezone.utc)
+        timestamps = historical_demo_times(36, now)
+        self.assertEqual(len(timestamps), 36)
+        self.assertLessEqual((now - timestamps[0]).days, 180)
+        self.assertLess(timestamps[-1], now)
+        self.assertGreaterEqual(len({timestamp.month for timestamp in timestamps}), 6)
 
     def test_invalid_observation_is_rejected_before_publish(self) -> None:
         invalid = {"node_id": "sim-node-01", "timestamp": "not-a-timestamp"}

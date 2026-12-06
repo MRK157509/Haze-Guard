@@ -8,7 +8,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-SignalType = Literal["spoofing", "jamming"]
+SignalType = Literal["normal", "spoofing", "jamming"]
 
 
 class Coordinates(BaseModel):

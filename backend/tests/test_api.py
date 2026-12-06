@@ -81,6 +81,13 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(self.service.last_query.node_id, "node-01")
         self.assertEqual(self.service.last_query.signal_type, "spoofing")
 
+    def test_normal_signal_type_is_an_accepted_filter(self) -> None:
+        with self.client:
+            response = self.client.get("/observations", params={"signal_type": "normal"})
+        self.assertEqual(response.status_code, 200)
+        assert self.service.last_query is not None
+        self.assertEqual(self.service.last_query.signal_type, "normal")
+
     def test_missing_observation_returns_consistent_404(self) -> None:
         with self.client:
             response = self.client.get(f"/observations/{uuid4()}")
@@ -117,6 +124,10 @@ class ApiTests(unittest.TestCase):
             "metadata": {"receiver": {"fix": True}},
         }
         self.assertEqual(ObservationInput.model_validate(valid).confidence, 8.5)
+        self.assertEqual(
+            ObservationInput.model_validate({**valid, "signal_type": "normal"}).signal_type,
+            "normal",
+        )
         for invalid in (
             {**valid, "confidence": 0},
             {**valid, "coordinates": {"lat": 90.1, "lon": 73.7997}},

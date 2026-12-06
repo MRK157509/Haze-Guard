@@ -3,17 +3,7 @@ venv/
 __pycache__/
 *.pyc
 .env
-.env.*
-!.env.example
 node_modules/
 dashboard/dist/
 .DS_Store
 pgdata/
-data/
-datasets/
-artifacts/
-models/
-*.pkl
-*.joblib
-*.pth
-*.onnx

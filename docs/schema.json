@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://hazeguard.example/schemas/gnss-observation.schema.json",
   "title": "HazeGuard GNSS Observation",
-  "description": "A GNSS spoofing or jamming observation. The complete serialized JSON observation payload must not exceed 64 KB; payload-size enforcement is performed by the backend.",
+  "description": "A GNSS normal, spoofing, or jamming observation. The complete serialized JSON observation payload must not exceed 64 KB; payload-size enforcement is performed by the backend.",
   "type": "object",
   "properties": {
     "node_id": {
@@ -18,8 +18,8 @@
     },
     "signal_type": {
       "type": "string",
-      "enum": ["spoofing", "jamming"],
-      "description": "Classification of the detected GNSS signal event."
+      "enum": ["normal", "spoofing", "jamming"],
+      "description": "Classification of the GNSS signal event, including normal-operation records."
     },
     "confidence": {
       "type": "number",
@@ -72,6 +72,21 @@
         "lon": 73.7997
       },
       "metadata": {}
+    },
+    {
+      "node_id": "node-01",
+      "timestamp": "2026-11-01T10:31:00Z",
+      "signal_type": "normal",
+      "confidence": 9.2,
+      "coordinates": {
+        "lat": 18.6298,
+        "lon": 73.7997
+      },
+      "metadata": {
+        "gnss": {
+          "receiver_fix": "consistent"
+        }
+      }
     }
   ]
 }

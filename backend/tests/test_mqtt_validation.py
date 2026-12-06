@@ -45,6 +45,20 @@ class MqttObservationConsumerTests(unittest.TestCase):
         self.assertTrue(accepted)
         self.assertEqual(self.persisted, [self.observation])
 
+    def test_normal_observation_reaches_persistence(self) -> None:
+        normal = {
+            **self.observation,
+            "signal_type": "normal",
+            "confidence": 9.2,
+            "metadata": {"gnss": {"receiver_fix": "consistent"}},
+        }
+        accepted = self.consumer.handle_message(
+            observation_topic("node-01"),
+            self._payload(normal),
+        )
+        self.assertTrue(accepted)
+        self.assertEqual(self.persisted, [normal])
+
     def test_malformed_json_does_not_reach_persistence(self) -> None:
         accepted = self.consumer.handle_message(observation_topic("node-01"), b"{bad")
         self.assertFalse(accepted)

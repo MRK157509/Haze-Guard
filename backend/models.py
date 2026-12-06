@@ -17,13 +17,13 @@ class Base(DeclarativeBase):
 
 
 class GnssObservation(Base):
-    """A validated GNSS spoofing or jamming observation."""
+    """A validated GNSS normal, spoofing, or jamming observation."""
 
     __tablename__ = "gnss_observations"
     __table_args__ = (
         CheckConstraint("confidence >= 1 AND confidence <= 10", name="ck_gnss_observations_confidence_range"),
         CheckConstraint(
-            "signal_type IN ('spoofing', 'jamming')",
+            "signal_type IN ('normal', 'spoofing', 'jamming')",
             name="ck_gnss_observations_signal_type",
         ),
         CheckConstraint("lat >= -90 AND lat <= 90", name="ck_gnss_observations_lat_range"),

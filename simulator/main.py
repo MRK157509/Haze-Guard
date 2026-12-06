@@ -5,10 +5,23 @@ from __future__ import annotations
 import itertools
 import logging
 import time
+from datetime import datetime, timedelta, timezone
 
 from .config import SimulatorSettings, parse_settings
 from .generator import SimulationGenerator
 from .publisher import MqttObservationPublisher
+
+
+def historical_demo_times(count: int, now: datetime | None = None) -> list[datetime]:
+    """Return bounded sample timestamps spread over the preceding six months."""
+    if count <= 0:
+        return []
+    current_time = now or datetime.now(timezone.utc)
+    history_start = current_time - timedelta(days=180)
+    return [
+        history_start + timedelta(days=180 * index / count)
+        for index in range(count)
+    ]
 
 
 def run(settings: SimulatorSettings) -> int:
@@ -21,6 +34,23 @@ def run(settings: SimulatorSettings) -> int:
     try:
         publisher.connect()
         logging.info("Simulator started: nodes=%s scenario=%s", ",".join(settings.node_ids), settings.scenario)
+        if settings.history_events:
+            history_times = iter(historical_demo_times(settings.history_events))
+            history_generator = SimulationGenerator(
+                seed=settings.seed,
+                clock=lambda: next(history_times),
+            )
+            history_scenarios = ("normal", "spoofing", "jamming")
+            for index in range(settings.history_events):
+                node_id = settings.node_ids[index % len(settings.node_ids)]
+                scenario = history_scenarios[index % len(history_scenarios)]
+                observation = history_generator.generate(node_id, scenario)
+                if not publisher.publish(observation):
+                    raise ConnectionError("Could not publish the historical demo event batch")
+            logging.info(
+                "Published %d historical demo events across the previous six months",
+                settings.history_events,
+            )
         while True:
             if settings.duration_seconds is not None and time.monotonic() - started_at >= settings.duration_seconds:
                 logging.info("Simulator duration reached")
@@ -30,9 +60,7 @@ def run(settings: SimulatorSettings) -> int:
                 break
             node_id = next(nodes)
             observation = generator.generate(node_id, settings.scenario)
-            if observation is None:
-                logging.info("Normal operation for %s: no detection observation emitted", node_id)
-            elif publisher.publish(observation):
+            if publisher.publish(observation):
                 published_count += 1
             time.sleep(settings.interval_seconds)
     except KeyboardInterrupt:

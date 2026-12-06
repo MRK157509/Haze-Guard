@@ -15,7 +15,8 @@ adds constraints as a final integrity boundary.
   decimal-place limit.
 - `metadata` uses PostgreSQL `JSONB`, preserving nested JSON values and
   enabling future metadata queries without denormalizing the payload.
-- Database checks repeat the confidence, signal-type, latitude, and longitude
+- Database checks repeat the confidence, signal-type (`normal`, `spoofing`, or
+  `jamming`), latitude, and longitude
   limits in the approved observation contract.
 - B-tree indexes support time-based queries, node filtering, and
   signal-classification filtering.
@@ -31,6 +32,10 @@ Apply schema changes with:
 ```text
 alembic upgrade head
 ```
+
+Migration `20261206_0002` adds `normal` to the allowed signal classifications.
+Downgrading that migration requires removing any rows with `signal_type='normal'`
+first; the migration never deletes those rows automatically.
 
 Alembic reads `HAZEGUARD_DATABASE_URL`; the initial migration creates
 `gnss_observations` and its indexes on an empty database. Migrations never

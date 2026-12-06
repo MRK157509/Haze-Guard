@@ -15,6 +15,7 @@ from database import session_scope
 from models import GnssObservation
 from repositories.observations import ObservationRepository
 from schemas import ObservationInput, ObservationListQuery
+from ml.inference import ObservationInferenceEngine
 
 
 class ObservationNotFound(LookupError):
@@ -28,16 +29,32 @@ class DatabaseUnavailable(RuntimeError):
 class ObservationService:
     """Coordinate observation validation and database repository work."""
 
-    def __init__(self, session_factory: Callable[[], Session]) -> None:
+    def __init__(
+        self,
+        session_factory: Callable[[], Session],
+        inference_engine: ObservationInferenceEngine | None = None,
+    ) -> None:
         self._session_factory = session_factory
         self._logger = logging.getLogger(__name__)
+        self._inference_engine = inference_engine
 
     def persist_from_mqtt(self, observation: Mapping[str, Any]) -> GnssObservation:
         """Apply Pydantic validation before persisting an MQTT observation."""
         validated = ObservationInput.model_validate(observation)
+        payload = validated.repository_payload()
+        if self._inference_engine is not None:
+            detection = self._inference_engine.predict(payload)
+            payload["metadata"] = dict(payload["metadata"])
+            payload["metadata"]["detection"] = detection
+            if detection.get("status") == "ready":
+                label = detection.get("label")
+                confidence = detection.get("confidence")
+                if label in ("spoofing", "jamming") and isinstance(confidence, (int, float)):
+                    payload["signal_type"] = label
+                    payload["confidence"] = confidence
         try:
             with session_scope(self._session_factory) as session:
-                return ObservationRepository(session).add(validated.repository_payload())
+                return ObservationRepository(session).add(payload)
         except SQLAlchemyError as exc:
             self._logger.error("Database failure while persisting a validated observation")
             raise DatabaseUnavailable("observation persistence is unavailable") from exc
